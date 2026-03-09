@@ -1,0 +1,48 @@
+[package]
+name    = "basics"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "basics"
+path = "src/main.rs"
+
+# Each concept lives in its own example:  `cargo run --example <name>`
+[[example]]
+name = "ownership"
+path = "examples/ownership.rs"
+
+[[example]]
+name = "traits"
+path = "examples/traits.rs"
+
+[[example]]
+name = "iterators"
+path = "examples/iterators.rs"
+
+[[example]]
+name = "error_handling"
+path = "examples/error_handling.rs"
+
+[[example]]
+name = "concurrency"
+path = "examples/concurrency.rs"
+
+[[example]]
+name = "closures"
+path = "examples/closures.rs"
+
+[[example]]
+name = "simd_bench"
+path = "examples/simd_bench.rs"
+
+[[example]]
+name = "parallel_bench"
+path = "examples/parallel_bench.rs"
+
+[dependencies]
+serde      = { workspace = true }
+serde_json = { workspace = true }
+log        = { workspace = true }
+rayon      = { workspace = true }
+env_logger = "0.11"

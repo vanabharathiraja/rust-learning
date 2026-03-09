@@ -1,0 +1,15 @@
+# .cargo/config.toml
+# Default target for WASM crates.  Override per-invocation with --target.
+# Uncomment the line below to make `cargo build` default to WASM:
+# [build]
+# target = "wasm32-unknown-unknown"
+
+# wasm32-unknown-unknown specific flags
+[target.wasm32-unknown-unknown]
+rustflags = [
+    "-C", "link-arg=--stack-first",
+]
+
+# Speed up incremental dev builds
+[profile.dev.package."*"]
+opt-level = 1

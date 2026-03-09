@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rust WASM Lab</title>
+  <style>
+    :root { --bg: #0d0d1a; --panel: #1a1a2e; --accent: #e94560; --text: #c9d1d9; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', monospace; }
+
+    header { padding: 1rem 2rem; border-bottom: 1px solid #2a2a4e; }
+    header h1 { font-size: 1.4rem; color: var(--accent); }
+    header span { font-size: 0.8rem; opacity: 0.6; }
+
+    .tabs { display: flex; gap: 0.5rem; padding: 1rem 2rem 0; }
+    .tab  { padding: 0.4rem 1rem; border-radius: 4px 4px 0 0; cursor: pointer;
+            background: var(--panel); border: 1px solid #2a2a4e; border-bottom: none; }
+    .tab.active { background: #16213e; color: var(--accent); }
+
+    .panels { padding: 0 2rem 2rem; }
+    .panel  { display: none; padding: 1.5rem; background: #16213e;
+              border: 1px solid #2a2a4e; border-radius: 0 4px 4px 4px; }
+    .panel.active { display: grid; gap: 1rem; }
+
+    canvas { border: 1px solid #2a2a4e; border-radius: 4px; display: block; max-width: 100%; }
+    .row   { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+
+    textarea, input[type=text] {
+      background: var(--bg); color: var(--text); border: 1px solid #2a2a4e;
+      border-radius: 4px; padding: 0.5rem; width: 100%; font-family: monospace; font-size: 0.9rem;
+    }
+    textarea { min-height: 80px; resize: vertical; }
+
+    button {
+      background: var(--accent); color: #fff; border: none; border-radius: 4px;
+      padding: 0.4rem 1.2rem; cursor: pointer; font-size: 0.9rem; white-space: nowrap;
+    }
+    button:hover { opacity: 0.85; }
+
+    pre { background: var(--bg); padding: 0.8rem; border-radius: 4px;
+          font-size: 0.82rem; white-space: pre-wrap; word-break: break-all;
+          border: 1px solid #2a2a4e; min-height: 2rem; }
+
+    label { font-size: 0.82rem; opacity: 0.7; display: block; margin-bottom: 0.2rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Rust WASM Lab</h1>
+  <span>wasm-renderer + nlp-lab compiled from Rust</span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="show('renderer2d')">Canvas 2D</div>
+  <div class="tab"        onclick="show('renderergl')">WebGL</div>
+  <div class="tab"        onclick="show('nlp')">NLP Lab</div>
+  <div class="tab"        onclick="show('scene')">Scene Graph</div>
+</div>
+
+<div class="panels">
+
+  <!-- ── Canvas 2D ─────────────────────────────────── -->
+  <div id="renderer2d" class="panel active">
+    <canvas id="canvas2d" width="560" height="300"></canvas>
+    <div class="row">
+      <button onclick="runDemo2D()">Run Demo Scene</button>
+      <button onclick="clearCanvas()">Clear</button>
+    </div>
+    <pre id="out2d">Click "Run Demo Scene" …</pre>
+  </div>
+
+  <!-- ── WebGL ─────────────────────────────────────── -->
+  <div id="renderergl" class="panel">
+    <canvas id="canvasgl" width="560" height="300"></canvas>
+    <div class="row">
+      <button onclick="runWebGL()">Render Triangle</button>
+      <button onclick="animateWebGL()">Animate (RAF)</button>
+    </div>
+    <pre id="outgl">Click "Render Triangle" …</pre>
+  </div>
+
+  <!-- ── NLP ──────────────────────────────────────── -->
+  <div id="nlp" class="panel">
+    <div class="grid2">
+      <div>
+        <label>Tokenize + stop-words</label>
+        <textarea id="nlpText">The quick brown fox jumps over the lazy dog. Rust WASM rendering!</textarea>
+        <button onclick="runNlp()" style="margin-top:0.5rem">Run Pipeline</button>
+      </div>
+      <div>
+        <label>Spell-check</label>
+        <textarea id="spellText">hello wrold, rust wasm engne</textarea>
+        <button onclick="runSpell()" style="margin-top:0.5rem">Check Spelling</button>
+      </div>
+    </div>
+    <div class="grid2">
+      <pre id="outNlp">…</pre>
+      <pre id="outSpell">…</pre>
+    </div>
+    <hr style="border-color:#2a2a4e"/>
+    <label>Cosine similarity — sentence A</label>
+    <input type="text" id="simA" value="rust rendering engine wasm" />
+    <label style="margin-top:0.4rem">Sentence B</label>
+    <input type="text" id="simB" value="webgl graphics pipeline rust" />
+    <button onclick="runSim()" style="margin-top:0.5rem">Compare</button>
+    <pre id="outSim">…</pre>
+  </div>
+
+  <!-- ── Scene Graph ───────────────────────────────── -->
+  <div id="scene" class="panel">
+    <button onclick="runScene()">Build Scene Tree</button>
+    <pre id="outScene">…</pre>
+  </div>
+</div>
+
+<script type="module">
+// ── Tab helper ──────────────────────────────────────────────
+window.show = id => {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+};
+
+// ── Load WASM modules ───────────────────────────────────────
+// After running wasm-pack the pkg/ folders are generated:
+//   crates/wasm-renderer/pkg/
+//   crates/nlp-lab/pkg/
+
+let renderer, nlp;
+
+async function loadModules() {
+  try {
+    renderer = await import('../crates/wasm-renderer/pkg/wasm_renderer.js');
+    await renderer.default();
+    console.log('wasm-renderer loaded');
+  } catch(e) {
+    console.warn('wasm-renderer not built yet:', e.message);
+  }
+  try {
+    nlp = await import('../crates/nlp-lab/pkg/nlp_lab.js');
+    await nlp.default();
+    console.log('nlp-lab loaded');
+  } catch(e) {
+    console.warn('nlp-lab not built yet:', e.message);
+  }
+}
+loadModules();
+
+// ── Canvas 2D ───────────────────────────────────────────────
+window.runDemo2D = async () => {
+  if (!renderer) { document.getElementById('out2d').textContent = '⚠ wasm-renderer not built. Run: wasm-pack build crates/wasm-renderer --target web'; return; }
+  const c = new renderer.Canvas2D('canvas2d');
+  c.demo_scene();
+  document.getElementById('out2d').textContent = 'Demo scene rendered via Rust Canvas2D.';
+};
+
+window.clearCanvas = () => {
+  const ctx = document.getElementById('canvas2d').getContext('2d');
+  ctx.clearRect(0, 0, 560, 300);
+  document.getElementById('out2d').textContent = 'Cleared.';
+};
+
+// ── WebGL ────────────────────────────────────────────────────
+let glRenderer = null;
+let rafId = null;
+window.runWebGL = async () => {
+  if (!renderer) { document.getElementById('outgl').textContent = '⚠ wasm-renderer not built.'; return; }
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  glRenderer = new renderer.WebGlRenderer('canvasgl');
+  glRenderer.render();
+  document.getElementById('outgl').textContent = 'WebGL triangle rendered (Rust → GLSL → GPU).';
+};
+
+window.animateWebGL = async () => {
+  if (!glRenderer) await window.runWebGL();
+  const spin = () => { if (glRenderer) glRenderer.render(); rafId = requestAnimationFrame(spin); };
+  spin();
+  document.getElementById('outgl').textContent = 'Animating …';
+};
+
+// ── NLP ──────────────────────────────────────────────────────
+window.runNlp = async () => {
+  if (!nlp) { document.getElementById('outNlp').textContent = '⚠ nlp-lab not built.'; return; }
+  const text = document.getElementById('nlpText').value;
+  const pipeline = new nlp.NlpPipeline();
+  pipeline.add_step('tokenize');
+  pipeline.add_step('stopwords');
+  const result = pipeline.run(text);
+  document.getElementById('outNlp').textContent = 'Pipeline result:\n' + JSON.stringify(JSON.parse(result), null, 2);
+};
+
+window.runSpell = async () => {
+  if (!nlp) { document.getElementById('outSpell').textContent = '⚠ nlp-lab not built.'; return; }
+  const text = document.getElementById('spellText').value;
+  const checker = new nlp.SpellChecker();
+  const unknown = checker.check_sentence(text);
+  document.getElementById('outSpell').textContent = 'Unknown words:\n' + JSON.stringify(JSON.parse(unknown), null, 2);
+};
+
+window.runSim = async () => {
+  if (!nlp) { document.getElementById('outSim').textContent = '⚠ nlp-lab not built.'; return; }
+  const a = document.getElementById('simA').value;
+  const b = document.getElementById('simB').value;
+  // Build vocab from both sentences
+  const vocab = [...new Set([...a.toLowerCase().match(/\w+/g)||[], ...b.toLowerCase().match(/\w+/g)||[]])].join(' ');
+  const emb = new nlp.BowEmbedder(vocab);
+  const sim = emb.cosine(a, b);
+  document.getElementById('outSim').textContent = `cosine_similarity = ${sim.toFixed(4)}\n(vocab size: ${vocab.split(' ').length})`;
+};
+
+// ── Scene Graph ──────────────────────────────────────────────
+window.runScene = async () => {
+  if (!renderer) { document.getElementById('outScene').textContent = '⚠ wasm-renderer not built.'; return; }
+  const json = renderer.demo_scene_json();
+  document.getElementById('outScene').textContent = JSON.stringify(JSON.parse(json), null, 2);
+};
+</script>
+</body>
+</html>
